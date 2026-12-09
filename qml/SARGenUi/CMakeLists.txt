@@ -19,12 +19,14 @@ qt_add_qml_module(sargen_ui
         FrequencyField.qml
         LogPage.qml
         Main.qml
+        MenuButton.qml
         NavButton.qml
         NavRail.qml
         NumberField.qml
         OnAirIndicator.qml
         PageHeader.qml
         PocsagPage.qml
+        ResponsivePage.qml
         SettingsPage.qml
         StatusFooter.qml
         Theme.qml

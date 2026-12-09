@@ -8,9 +8,10 @@ Rectangle {
     id: root
 
     signal deviceClicked()
+    signal menuClicked()
 
     color: Theme.background
-    implicitHeight: 58
+    implicitHeight: Theme.compact ? 50 : 58
 
     Rectangle {
         anchors.left: parent.left
@@ -22,10 +23,14 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: 18
-        anchors.rightMargin: 14
-        spacing: 14
+        anchors.leftMargin: Theme.compact ? 4 : 18
+        anchors.rightMargin: Theme.compact ? 8 : 14
+        spacing: Theme.compact ? 8 : 14
 
+        MenuButton {
+            visible: Theme.compact
+            onClicked: root.menuClicked()
+        }
         Image {
             source: "qrc:/icons/sargen.png"
             sourceSize.width: 34
@@ -44,6 +49,7 @@ Rectangle {
                 font.letterSpacing: 0.5
             }
             Label {
+                visible: !Theme.compact
                 text: qsTr("Search and rescue exercise signal generator")
                 color: Theme.textDim
                 font.pixelSize: Theme.fontSmall
@@ -53,6 +59,7 @@ Rectangle {
         Item { Layout.fillWidth: true }
 
         Button {
+            visible: !Theme.compact
             text: Radio.detecting ? qsTr("Detecting...")
                   : Radio.devicePresent ? qsTr("HackRF connected") : qsTr("No HackRF")
             flat: true
@@ -68,10 +75,10 @@ Rectangle {
         }
 
         Button {
-            text: qsTr("STOP ALL")
+            text: Theme.compact ? qsTr("STOP") : qsTr("STOP ALL")
             enabled: Radio.busy
             palette.button: Radio.busy ? Theme.onAir : Theme.surfaceRaised
-            palette.buttonText: "white"
+            palette.buttonText: Radio.busy ? "white" : Theme.textDim
             font.bold: true
             onClicked: Radio.stop()
             Accessible.description: qsTr("Stops any transmission immediately")

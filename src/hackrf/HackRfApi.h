@@ -86,6 +86,8 @@ public:
     // Optional (absent from older releases)
     const char *(SARGEN_HACKRF_CALL *library_version)() = nullptr;
     const char *(SARGEN_HACKRF_CALL *library_release)() = nullptr;
+    // SARGen patch, required on Android (third_party/libhackrf)
+    int(SARGEN_HACKRF_CALL *open_by_fd)(int, hackrf_device **) = nullptr;
 
 private:
     HackRfApi() = default;

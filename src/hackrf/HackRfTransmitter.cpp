@@ -4,6 +4,10 @@
 #include "HackRfApi.h"
 #include "TxWorker.h"
 
+#if defined(Q_OS_ANDROID)
+#include "AndroidUsb.h"
+#endif
+
 #include <QDateTime>
 #include <QSettings>
 
@@ -49,6 +53,9 @@ HackRfTransmitter::HackRfTransmitter(QObject *parent) : QObject(parent)
             });
     connect(m_worker, &TxWorker::logMessage, this, &HackRfTransmitter::appendLog);
     connect(m_worker, &TxWorker::finished, this, [this](const QString &owner, bool ok) {
+#if defined(Q_OS_ANDROID)
+        androidusb::setKeepScreenOn(false);
+#endif
         m_busy = false;
         m_state = 0;
         m_owner.clear();
@@ -150,6 +157,10 @@ QString HackRfTransmitter::start(const TxRequest &request)
     emit stateChanged();
     emit progressChanged();
 
+#if defined(Q_OS_ANDROID)
+    // Android suspends background apps: keep the screen on while on air.
+    androidusb::setKeepScreenOn(true);
+#endif
     TxRequest r = request;
     r.ppm = m_ppm;
     QMetaObject::invokeMethod(m_worker, [w = m_worker, r] { w->start(r); }, Qt::QueuedConnection);

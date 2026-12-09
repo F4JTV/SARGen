@@ -9,6 +9,8 @@ Rectangle {
 
     property int currentIndex: 0
 
+    signal navigate(int index)
+
     color: Theme.background
     implicitWidth: 236
 
@@ -32,7 +34,7 @@ Rectangle {
             detail: qsTr("Homing swept tone")
             selected: root.currentIndex === 0
             transmitting: Radio.owner === "beacon" && Radio.busy
-            onClicked: root.currentIndex = 0
+            onClicked: root.navigate(0)
         }
         NavButton {
             Layout.fillWidth: true
@@ -41,7 +43,7 @@ Rectangle {
             detail: qsTr("512 / 1200 / 2400 baud")
             selected: root.currentIndex === 1
             transmitting: Radio.owner === "pocsag" && Radio.busy
-            onClicked: root.currentIndex = 1
+            onClicked: root.navigate(1)
         }
         NavButton {
             Layout.fillWidth: true
@@ -50,7 +52,7 @@ Rectangle {
             detail: qsTr("Cospas-Sarsat burst")
             selected: root.currentIndex === 2
             transmitting: Radio.owner === "epirb" && Radio.busy
-            onClicked: root.currentIndex = 2
+            onClicked: root.navigate(2)
         }
 
         Label {
@@ -67,7 +69,7 @@ Rectangle {
             caption: qsTr("Device & settings")
             detail: Radio.devicePresent ? qsTr("HackRF ready") : qsTr("No device")
             selected: root.currentIndex === 3
-            onClicked: root.currentIndex = 3
+            onClicked: root.navigate(3)
         }
         NavButton {
             Layout.fillWidth: true
@@ -75,7 +77,7 @@ Rectangle {
             caption: qsTr("Activity log")
             detail: qsTr("%1 entries").arg(Radio.log.length)
             selected: root.currentIndex === 4
-            onClicked: root.currentIndex = 4
+            onClicked: root.navigate(4)
         }
 
         Item { Layout.fillHeight: true }

@@ -2,9 +2,9 @@
 
 **Search and rescue exercise signal generator for HackRF One.**
 
-SARGen is a C++17 / Qt 6 / QML desktop application for Windows and Linux. It
-synthesises three kinds of training signals and transmits them with a HackRF
-One. No GNU Radio, no audio files: every waveform is generated directly at the
+SARGen is a C++17 / Qt 6 / QML application for Windows, Linux and Android.
+It synthesises three kinds of training signals and transmits them with a
+HackRF One. No GNU Radio, no audio files: every waveform is generated directly at the
 HackRF sample rate.
 
 | Generator | Signal | Default exercise frequency |
@@ -14,6 +14,8 @@ HackRF sample rate.
 | **406 MHz EPIRB** | Cospas-Sarsat first-generation long message, 400 bit/s Biphase-L, FM or PM | 433.025 MHz |
 
 ![406 MHz EPIRB page](docs/screenshots/epirb.png)
+
+<img src="docs/screenshots/phone-beacon.png" width="270" alt="Beacon page on a phone"> <img src="docs/screenshots/phone-epirb.png" width="270" alt="406 page on a phone"> <img src="docs/screenshots/phone-epirb-light.png" width="270" alt="406 page on a phone, light theme">
 
 > **Safety and regulations.** These signals imitate distress beacons. Use them
 > only on frequencies and at power levels you are authorised to use, behind a
@@ -123,6 +125,8 @@ multimon-ng -a POCSAG1200 -t raw p.raw            # add -C FR for the French cha
 * **Frequency correction (ppm)**: without a TCXO a HackRF can be 10–20 ppm
   off, which is 4–9 kHz at 433 MHz. Measure the error once and enter it; the
   tuned frequency is then corrected.
+* **Theme**: dark or light, or follow the system colour scheme (Qt 6.5+),
+  in Device & settings → Appearance.
 * Only one generator transmits at a time. **STOP ALL** in the header stops
   any transmission immediately.
 * Between bursts the HackRF is fully stopped (no carrier, amplifier off).
@@ -149,6 +153,55 @@ The `.deb` depends on `libhackrf0` and the Qt QML modules it uses. Install the
 `hackrf` package too: it provides the udev rule that lets a normal user open
 the device. Unplug and replug the HackRF afterwards.
 
+### Linux AppImage (any distribution)
+
+A single file that bundles Qt, libhackrf and libusb, with no package to
+install:
+
+```bash
+packaging/linux/make_appimage.sh        # -> dist/SARGen-<version>-x86_64.AppImage
+chmod +x dist/SARGen-*.AppImage && dist/SARGen-*.AppImage
+```
+
+The script needs **Docker or Podman**. An AppImage only runs on systems whose
+glibc is at least as recent as the one it was built against. The build
+therefore runs in a container based on an old distribution, created on the
+first run and reused afterwards:
+
+| Architecture | Container | Qt | Runs on |
+|---|---|---|---|
+| x86_64 | AlmaLinux 8 | 6.8 LTS (official binaries) | glibc 2.28+: Debian 10+, Ubuntu 20.04+, RHEL/Alma/Rocky 8+, Fedora, openSUSE Leap 15.3+, Arch, Mint… |
+| aarch64 | Debian 12 | 6.4 (Debian) | glibc 2.36+: Raspberry Pi OS Bookworm, Debian 12+, Ubuntu 22.10+ |
+
+The script prints the glibc version the AppImage actually requires at the end.
+On systems without FUSE (some containers, minimal installs), start the
+AppImage with `--appimage-extract-and-run`.
+Useful options (`--help` lists them all):
+
+* `--native` builds with the Qt and compiler of the current machine
+  (Ubuntu 24.04: `qt6-declarative-dev-tools` and the QML module packages
+  listed by the script). It is faster, but the AppImage only runs on systems
+  as recent as the build machine.
+* `--arch aarch64` builds the ARM version on an x86_64 PC. This needs
+  `qemu-user-static` and is slow; building on a Raspberry Pi 4/5 is quicker.
+* `--qt-version 6.9.x` uses another Qt for the x86_64 image.
+
+libhackrf and libusb are built from `third_party/` (the same sources as the
+Android build). libusb is built without libudev, so it has no dependencies
+beyond glibc. Only the Qt **xcb** platform plugin is bundled: on Wayland
+desktops SARGen runs through XWayland.
+
+A normal user can only open the HackRF if udev grants access. The `hackrf`
+or `libhackrf0` package of most distributions installs such a rule. Without
+it, install the rule shipped with SARGen:
+
+```bash
+sudo cp packaging/linux/52-sargen-hackrf.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+Then unplug and replug the HackRF.
+
 ### Windows (x64, Visual Studio 2022)
 
 1. Install Qt 6.5+ for **MSVC 2022 64-bit**, Visual Studio 2022 (C++ workload)
@@ -169,6 +222,41 @@ the device. Unplug and replug the HackRF afterwards.
 
 If Windows does not see the HackRF, install the WinUSB driver with
 [Zadig](https://zadig.akeo.ie/).
+
+### Android (arm64, Qt 6.8+)
+
+On Android, non-root apps cannot enumerate USB devices. SARGen therefore
+finds and opens the HackRF through the Android USB Host API (Java,
+`android/src`). It then passes the usbfs file descriptor to a patched
+libhackrf that adds `hackrf_open_by_fd` (`third_party/libhackrf`, see its
+README). libusb 1.0.30 is fetched from GitHub at configure time, and both
+libraries are built and packaged in the APK.
+
+Requirements: Qt for Android (arm64-v8a) **and** the matching desktop Qt
+(`gcc_64`) from the Qt online installer, the Android SDK (platform 34), the
+NDK version required by your Qt release, JDK 17 and Ninja.
+
+```bash
+export QT_ANDROID=~/Qt/6.8.3/android_arm64_v8a
+export ANDROID_SDK_ROOT=~/Android/Sdk
+packaging/android/build_android.sh      # -> dist/SARGen-<version>-android-arm64-v8a.apk
+adb install -r dist/SARGen-*-android-arm64-v8a.apk
+```
+
+Without `QT_ANDROID_KEYSTORE_*` variables the APK is signed with the Android
+debug key, so it can be installed directly. With Qt 6.9+, the app name and
+icon are taken from `QT_ANDROID_APP_NAME` / `QT_ANDROID_APP_ICON`.
+
+Using it:
+
+* Connect the HackRF with a USB OTG adapter and accept the USB permission
+  dialog (Device & settings → Detect, or simply start a transmission).
+* Phones often cannot power a transmitting HackRF, especially with the RF
+  amplifier on. Use a powered OTG hub or a Y cable.
+* Android suspends background apps. The screen is kept on while
+  transmitting; keep SARGen in the foreground during a session.
+* On narrow screens the interface switches to a single column with a
+  navigation drawer. The transmit bar stays at the bottom.
 
 ---
 
@@ -210,12 +298,15 @@ The following checks were run during development:
 ## Project layout
 
 ```
-src/dsp/        signal generation (plain C++17, no Qt)
-src/hackrf/     runtime libhackrf binding, TX worker thread, frequency guard
-src/app/        QML-facing modules (beacon, POCSAG, 406) and plot item
-qml/SARGenUi/   QML user interface (static QML module)
-packaging/      Linux build/.deb scripts, Windows build script and Inno Setup
-tests/          DSP tool, mock libhackrf, headless TX harness
+src/dsp/          signal generation (plain C++17, no Qt)
+src/hackrf/       runtime libhackrf binding, TX worker thread, frequency guard,
+                  Android USB bridge (JNI)
+src/app/          QML-facing modules (beacon, POCSAG, 406) and plot item
+qml/SARGenUi/     QML user interface (static QML module, wide and compact layouts)
+android/          Android package sources: USB helper (Java), launcher icons
+third_party/      libusb build and patched libhackrf (Android, Linux AppImage)
+packaging/        Linux build/.deb/AppImage, Windows build/Inno Setup, Android APK scripts
+tests/            DSP tool, mock libhackrf, headless TX harness
 ```
 
 ## License

@@ -6,10 +6,12 @@ import SARGen.Backend
 ApplicationWindow {
     id: window
 
+    property int page: 0
+
     width: 1320
     height: 860
-    minimumWidth: 1100
-    minimumHeight: 720
+    minimumWidth: 360
+    minimumHeight: 560
     visible: true
     title: Radio.busy ? qsTr("SARGen - transmitting") : qsTr("SARGen")
     color: Theme.background
@@ -37,21 +39,34 @@ ApplicationWindow {
     palette.disabled.windowText: Theme.textFaint
     palette.disabled.buttonText: Theme.textFaint
 
-    header: TopBar {
-        onDeviceClicked: nav.currentIndex = 3
+    // Phones and narrow windows get the single-column layout.
+    Binding {
+        target: Theme
+        property: "compact"
+        value: window.width < 900
     }
 
-    footer: StatusFooter {}
+    header: TopBar {
+        onMenuClicked: drawer.open()
+        onDeviceClicked: window.page = 3
+    }
+
+    footer: StatusFooter {
+        visible: !Theme.compact
+    }
 
     RowLayout {
         anchors.fill: parent
         spacing: 0
 
         NavRail {
-            id: nav
+            visible: !Theme.compact
             Layout.fillHeight: true
+            currentIndex: window.page
+            onNavigate: index => window.page = index
         }
         Rectangle {
+            visible: !Theme.compact
             Layout.fillHeight: true
             Layout.preferredWidth: 1
             color: Theme.border
@@ -59,13 +74,29 @@ ApplicationWindow {
         StackLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            currentIndex: nav.currentIndex
+            currentIndex: window.page
 
             BeaconPage {}
             PocsagPage {}
             EpirbPage {}
             SettingsPage {}
             LogPage {}
+        }
+    }
+
+    Drawer {
+        id: drawer
+        width: Math.min(window.width * 0.85, 280)
+        height: window.height
+        interactive: Theme.compact
+
+        NavRail {
+            anchors.fill: parent
+            currentIndex: window.page
+            onNavigate: index => {
+                window.page = index
+                drawer.close()
+            }
         }
     }
 }

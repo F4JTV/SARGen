@@ -4,6 +4,7 @@
 #include "app/EpirbModule.h"
 #include "app/PlotItem.h"
 #include "app/PocsagModule.h"
+#include "app/UiSettings.h"
 #include "hackrf/HackRfTransmitter.h"
 
 #include <QGuiApplication>
@@ -32,12 +33,14 @@ int main(int argc, char *argv[])
     sargen::BeaconModule beacon(&radio);
     sargen::PocsagModule pocsag(&radio);
     sargen::EpirbModule epirb(&radio);
+    sargen::UiSettings ui;
 
     const char *uri = "SARGen.Backend";
     qmlRegisterSingletonInstance(uri, 1, 0, "Radio", &radio);
     qmlRegisterSingletonInstance(uri, 1, 0, "Beacon", &beacon);
     qmlRegisterSingletonInstance(uri, 1, 0, "Pocsag", &pocsag);
     qmlRegisterSingletonInstance(uri, 1, 0, "Epirb", &epirb);
+    qmlRegisterSingletonInstance(uri, 1, 0, "Ui", &ui);
     qmlRegisterType<sargen::PlotItem>(uri, 1, 0, "Plot");
 
     QQmlApplicationEngine engine;

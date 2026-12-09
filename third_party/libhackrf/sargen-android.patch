@@ -1,0 +1,68 @@
+--- a/host/libhackrf/src/hackrf.c	2026-12-09 14:23:00.856681344 +0100
++++ b/host/libhackrf/src/hackrf.c	2026-12-09 14:23:00.933626953 +0100
+@@ -506,6 +506,12 @@
+ 		return HACKRF_SUCCESS;
+ 	}
+ 
++#if defined(__ANDROID__)
++	/* SARGen patch: Android forbids USB enumeration for non-root apps.
++	 * Devices are opened from a file descriptor obtained through the
++	 * Android USB Host API (see hackrf_open_by_fd). */
++	libusb_set_option(NULL, LIBUSB_OPTION_NO_DEVICE_DISCOVERY);
++#endif
+ 	libusb_error = libusb_init(&g_libusb_context);
+ 	if (libusb_error != 0) {
+ 		last_libusb_error = libusb_error;
+@@ -826,6 +832,29 @@
+ 	return hackrf_open_setup(usb_device, device);
+ }
+ 
++#ifndef _WIN32
++/* SARGen patch: open a HackRF from an already opened usbfs file descriptor,
++ * e.g. UsbDeviceConnection.getFileDescriptor() on Android. The descriptor
++ * stays owned by the caller and must remain open until hackrf_close(). */
++int ADDCALL hackrf_open_by_fd(int fd, hackrf_device** device)
++{
++	libusb_device_handle* usb_device = NULL;
++	int result;
++
++	if (device == NULL || fd < 0) {
++		return HACKRF_ERROR_INVALID_PARAM;
++	}
++
++	result = libusb_wrap_sys_device(g_libusb_context, (intptr_t) fd, &usb_device);
++	if (result != LIBUSB_SUCCESS || usb_device == NULL) {
++		last_libusb_error = result;
++		return HACKRF_ERROR_LIBUSB;
++	}
++
++	return hackrf_open_setup(usb_device, device);
++}
++#endif
++
+ int ADDCALL hackrf_open_by_serial(
+ 	const char* const desired_serial_number,
+ 	hackrf_device** device)
+--- a/host/libhackrf/src/hackrf.h	2026-12-09 14:23:00.858314911 +0100
++++ b/host/libhackrf/src/hackrf.h	2026-12-09 14:23:00.934397783 +0100
+@@ -1245,6 +1245,20 @@
+  * @return @ref HACKRF_SUCCESS on success, @ref HACKRF_ERROR_INVALID_PARAM if @p device is NULL, @ref HACKRF_ERROR_NOT_FOUND if no HackRF devices are found or other @ref hackrf_error variant
+  * @ingroup device
+  */
++#ifndef _WIN32
++/**
++ * Open a HackRF device from an already opened usbfs file descriptor
++ * (SARGen patch, for Android where USB enumeration is not permitted).
++ * The descriptor stays owned by the caller and must remain open until
++ * @ref hackrf_close.
++ * @param[in] fd usbfs file descriptor, e.g. from UsbDeviceConnection.getFileDescriptor()
++ * @param[out] device device handle
++ * @return @ref HACKRF_SUCCESS on success, @ref HACKRF_ERROR_INVALID_PARAM or @ref HACKRF_ERROR_LIBUSB
++ * @ingroup device
++ */
++extern ADDAPI int ADDCALL hackrf_open_by_fd(int fd, hackrf_device** device);
++#endif
++
+ extern ADDAPI int ADDCALL hackrf_open_by_serial(
+ 	const char* const desired_serial_number,
+ 	hackrf_device** device);

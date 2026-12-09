@@ -21,6 +21,9 @@ QStringList candidateLibraries()
     names << QStringLiteral("hackrf.dll") << QStringLiteral("libhackrf.dll");
 #elif defined(Q_OS_MACOS)
     names << QStringLiteral("libhackrf.0.dylib") << QStringLiteral("libhackrf.dylib");
+#elif defined(Q_OS_ANDROID)
+    // Patched libhackrf packaged in the APK (see third_party/libhackrf).
+    names << QStringLiteral("libhackrf.so");
 #else
     names << QStringLiteral("libhackrf.so.0") << QStringLiteral("libhackrf.so");
 #endif
@@ -30,6 +33,11 @@ QStringList candidateLibraries()
     const QString appDir = QCoreApplication::applicationDirPath();
     for (const QString &n : names)
         paths << QDir(appDir).filePath(n);
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    // 1b. <prefix>/lib beside <prefix>/bin (AppImage, SARGEN_BUNDLE_HACKRF)
+    for (const QString &n : names)
+        paths << QDir::cleanPath(appDir + QStringLiteral("/../lib/") + n);
+#endif
 #if defined(Q_OS_MACOS)
     for (const QString &n : names) {
         paths << QStringLiteral("/opt/homebrew/lib/") + n;
@@ -107,6 +115,7 @@ bool HackRfApi::resolveAll()
     get(error_name, "hackrf_error_name");
     get(library_version, "hackrf_library_version", false);
     get(library_release, "hackrf_library_release", false);
+    get(open_by_fd, "hackrf_open_by_fd", false);
 
     if (!missing.isEmpty()) {
         m_error = QStringLiteral("libhackrf at %1 is missing symbols: %2")

@@ -42,8 +42,10 @@ RowLayout {
         Accessible.name: root.accessibleName
     }
     Label {
+        Layout.fillWidth: true
         visible: root.suffix.length > 0
         text: root.suffix
+        elide: Text.ElideRight
         color: Theme.textDim
         font.pixelSize: Theme.fontSmall
     }

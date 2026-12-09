@@ -1,0 +1,15 @@
+# HackRF access for the logged-in user, without root.
+# Distribution packages (hackrf / libhackrf0) usually install equivalent rules;
+# this file is for systems without them, e.g. when running the SARGen AppImage.
+#
+#   sudo cp 52-sargen-hackrf.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+#
+# then unplug and replug the HackRF.
+
+# HackRF Jawbreaker
+SUBSYSTEM=="usb", ATTR{idVendor}=="1d50", ATTR{idProduct}=="604b", TAG+="uaccess", SYMLINK+="hackrf-jawbreaker-%k"
+# HackRF One
+SUBSYSTEM=="usb", ATTR{idVendor}=="1d50", ATTR{idProduct}=="6089", TAG+="uaccess", SYMLINK+="hackrf-one-%k"
+# rad1o
+SUBSYSTEM=="usb", ATTR{idVendor}=="1d50", ATTR{idProduct}=="cc15", TAG+="uaccess", SYMLINK+="rad1o-%k"

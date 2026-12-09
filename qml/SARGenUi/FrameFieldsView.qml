@@ -70,12 +70,12 @@ ColumnLayout {
                 required property int index
                 width: 11
                 height: 17
-                color: modelData.bit === "1" ? root.groupColor(modelData.group)
-                                             : Qt.darker(root.groupColor(modelData.group), 3.2)
+                readonly property color tone: root.groupColor(modelData.group)
+                color: modelData.bit === "1" ? tone : Qt.rgba(tone.r, tone.g, tone.b, Theme.dark ? 0.22 : 0.16)
                 Label {
                     anchors.centerIn: parent
                     text: modelData.bit
-                    color: modelData.bit === "1" ? Theme.background : Theme.textDim
+                    color: modelData.bit === "1" ? (Theme.dark ? Theme.background : "white") : Theme.textDim
                     font.family: Theme.mono
                     font.pixelSize: 9
                 }
@@ -83,66 +83,60 @@ ColumnLayout {
         }
     }
 
-    ScrollView {
-        id: tableScroll
+    ColumnLayout {
         Layout.fillWidth: true
-        Layout.fillHeight: true
-        contentWidth: availableWidth
+        spacing: 0
 
-        ColumnLayout {
-            width: tableScroll.availableWidth
-            spacing: 0
+        Repeater {
+            model: root.fields
+            delegate: Rectangle {
+                required property var modelData
+                required property int index
+                Layout.fillWidth: true
+                implicitHeight: 26
+                color: index % 2 === 0 ? Theme.surface : Theme.surfaceRaised
 
-            Repeater {
-                model: root.fields
-                delegate: Rectangle {
-                    required property var modelData
-                    required property int index
-                    Layout.fillWidth: true
-                    implicitHeight: 26
-                    color: index % 2 === 0 ? Theme.surface : Theme.surfaceRaised
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    spacing: 10
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 10
-
-                        Rectangle {
-                            Layout.preferredWidth: 4
-                            Layout.preferredHeight: 14
-                            color: root.groupColor(modelData.group)
-                        }
-                        Label {
-                            Layout.preferredWidth: 62
-                            text: modelData.first === modelData.last ? modelData.first
-                                                                     : modelData.first + "-" + modelData.last
-                            color: Theme.textFaint
-                            font.family: Theme.mono
-                            font.pixelSize: Theme.fontSmall
-                        }
-                        Label {
-                            Layout.preferredWidth: 130
-                            text: modelData.name
-                            color: Theme.textDim
-                            font.pixelSize: Theme.fontSmall
-                            elide: Text.ElideRight
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: modelData.value
-                            color: Theme.text
-                            font.pixelSize: Theme.fontSmall
-                            elide: Text.ElideRight
-                        }
-                        Label {
-                            Layout.maximumWidth: 200
-                            text: modelData.bits
-                            color: Theme.textFaint
-                            font.family: Theme.mono
-                            font.pixelSize: Theme.fontSmall
-                            elide: Text.ElideRight
-                        }
+                    Rectangle {
+                        Layout.preferredWidth: 4
+                        Layout.preferredHeight: 14
+                        color: root.groupColor(modelData.group)
+                    }
+                    Label {
+                        Layout.preferredWidth: Theme.compact ? 52 : 62
+                        text: modelData.first === modelData.last ? modelData.first
+                                                                 : modelData.first + "-" + modelData.last
+                        color: Theme.textFaint
+                        font.family: Theme.mono
+                        font.pixelSize: Theme.fontSmall
+                    }
+                    Label {
+                        Layout.preferredWidth: Theme.compact ? 104 : 130
+                        text: modelData.name
+                        color: Theme.textDim
+                        font.pixelSize: Theme.fontSmall
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: modelData.value
+                        color: Theme.text
+                        font.pixelSize: Theme.fontSmall
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        visible: !Theme.compact
+                        Layout.maximumWidth: 200
+                        text: modelData.bits
+                        color: Theme.textFaint
+                        font.family: Theme.mono
+                        font.pixelSize: Theme.fontSmall
+                        elide: Text.ElideRight
                     }
                 }
             }

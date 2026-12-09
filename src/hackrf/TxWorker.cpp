@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "TxWorker.h"
 
+#if defined(Q_OS_ANDROID)
+#include "AndroidUsb.h"
+#endif
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -92,23 +96,12 @@ void TxWorker::detect()
         return;
     }
 
-    HackRfDeviceList *list = api.device_list();
-    const int count = list ? list->devicecount : 0;
     QString serial;
-    if (list && count > 0 && list->serial_numbers && list->serial_numbers[0])
-        serial = QString::fromLatin1(list->serial_numbers[0]);
-    if (list)
-        api.device_list_free(list);
-
-    if (count <= 0) {
-        emit detected(false, QStringLiteral("No HackRF connected"));
-        return;
-    }
-
-    hackrf_device *dev = nullptr;
-    const int r = api.open(&dev);
-    if (r != HACKRF_SUCCESS) {
-        emit detected(false, QStringLiteral("HackRF found but cannot be opened: %1").arg(api.errorName(r)));
+    int count = 0;
+    QString error;
+    hackrf_device *dev = openHackRf(error, &serial, &count);
+    if (!dev) {
+        emit detected(false, error);
         return;
     }
     uint8_t boardId = 0xFF;
@@ -119,7 +112,7 @@ void TxWorker::detect()
     QString fw;
     if (api.version_string_read(dev, version, 255) == HACKRF_SUCCESS)
         fw = QString::fromLatin1(version);
-    api.close(dev);
+    closeHackRf(dev);
 
     // Serial numbers are 32 hex digits, the significant part is at the end.
     QString shortSerial = serial;
@@ -134,6 +127,62 @@ void TxWorker::detect()
     if (count > 1)
         info += QStringLiteral(" | %1 devices, using the first").arg(count);
     emit detected(true, info);
+}
+
+hackrf_device *TxWorker::openHackRf(QString &error, QString *serial, int *count)
+{
+    HackRfApi &api = HackRfApi::instance();
+    hackrf_device *dev = nullptr;
+#if defined(Q_OS_ANDROID)
+    if (!api.open_by_fd) {
+        error = QStringLiteral("This libhackrf has no hackrf_open_by_fd (the patched library is required on Android)");
+        return nullptr;
+    }
+    const int fd = androidusb::openHackRf();
+    if (fd < 0) {
+        error = androidusb::statusText(fd);
+        return nullptr;
+    }
+    const int r = api.open_by_fd(fd, &dev);
+    if (r != HACKRF_SUCCESS) {
+        androidusb::closeHackRf();
+        error = QStringLiteral("Cannot open HackRF: %1").arg(api.errorName(r));
+        return nullptr;
+    }
+    if (count)
+        *count = 1;
+    Q_UNUSED(serial)
+#else
+    HackRfDeviceList *list = api.device_list();
+    const int n = list ? list->devicecount : 0;
+    if (serial && list && n > 0 && list->serial_numbers && list->serial_numbers[0])
+        *serial = QString::fromLatin1(list->serial_numbers[0]);
+    if (list)
+        api.device_list_free(list);
+    if (count)
+        *count = n;
+    if (n <= 0) {
+        error = QStringLiteral("No HackRF connected");
+        return nullptr;
+    }
+    const int r = api.open(&dev);
+    if (r != HACKRF_SUCCESS) {
+        error = QStringLiteral("HackRF found but cannot be opened: %1").arg(api.errorName(r));
+        return nullptr;
+    }
+#endif
+    return dev;
+}
+
+void TxWorker::closeHackRf(hackrf_device *dev)
+{
+    if (!dev)
+        return;
+    HackRfApi::instance().close(dev);
+#if defined(Q_OS_ANDROID)
+    // libhackrf does not own the descriptor: release it after hackrf_close().
+    androidusb::closeHackRf();
+#endif
 }
 
 uint64_t TxWorker::correctedFrequency() const
@@ -176,12 +225,9 @@ bool TxWorker::openAndConfigure(QString &error)
         return false;
     }
     if (!m_dev) {
-        const int r = api.open(&m_dev);
-        if (r != HACKRF_SUCCESS) {
-            m_dev = nullptr;
-            error = QStringLiteral("Cannot open HackRF: %1").arg(api.errorName(r));
+        m_dev = openHackRf(error);
+        if (!m_dev)
             return false;
-        }
     }
     return applyConfig(error);
 }
@@ -295,10 +341,8 @@ void TxWorker::stopStream()
 
 void TxWorker::closeDevice()
 {
-    if (m_dev) {
-        HackRfApi::instance().close(m_dev);
-        m_dev = nullptr;
-    }
+    closeHackRf(m_dev);
+    m_dev = nullptr;
 }
 
 void TxWorker::endSession(bool ok, const QString &reason)

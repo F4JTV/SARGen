@@ -47,46 +47,41 @@ ColumnLayout {
         }
     }
 
-    ScrollView {
-        id: scroll
+    Flow {
         Layout.fillWidth: true
-        Layout.fillHeight: true
-        contentWidth: availableWidth
+        spacing: 4
 
-        Flow {
-            width: scroll.availableWidth
-            spacing: 4
+        Rectangle {
+            width: 180
+            height: 22
+            radius: 3
+            color: Theme.field
+            border.color: Theme.border
+            Label {
+                anchors.centerIn: parent
+                text: qsTr("Preamble · %1 bits 1010…").arg(root.preambleBits)
+                color: Theme.textDim
+                font.pixelSize: Theme.fontSmall
+            }
+        }
 
-            Rectangle {
-                width: 180
+        Repeater {
+            model: root.codewords
+            delegate: Rectangle {
+                required property var modelData
+                width: 76
                 height: 22
                 radius: 3
-                color: Theme.field
-                border.color: Theme.border
+                readonly property color tone: root.kindColor(modelData.kind)
+                color: modelData.kind === "idle" ? Theme.field
+                                                 : Qt.rgba(tone.r, tone.g, tone.b, Theme.dark ? 0.28 : 0.16)
+                border.color: root.kindColor(modelData.kind)
                 Label {
                     anchors.centerIn: parent
-                    text: qsTr("Preamble · %1 bits 1010…").arg(root.preambleBits)
-                    color: Theme.textDim
+                    text: modelData.hex
+                    color: modelData.kind === "idle" ? Theme.textFaint : Theme.text
+                    font.family: Theme.mono
                     font.pixelSize: Theme.fontSmall
-                }
-            }
-
-            Repeater {
-                model: root.codewords
-                delegate: Rectangle {
-                    required property var modelData
-                    width: 76
-                    height: 22
-                    radius: 3
-                    color: modelData.kind === "idle" ? Theme.field : Qt.darker(root.kindColor(modelData.kind), 2.6)
-                    border.color: root.kindColor(modelData.kind)
-                    Label {
-                        anchors.centerIn: parent
-                        text: modelData.hex
-                        color: modelData.kind === "idle" ? Theme.textFaint : Theme.text
-                        font.family: Theme.mono
-                        font.pixelSize: Theme.fontSmall
-                    }
                 }
             }
         }

@@ -54,6 +54,9 @@ signals:
 
 private:
     void poll();
+    // Opens the first HackRF (Android: through the USB Host API).
+    hackrf_device *openHackRf(QString &error, QString *serial = nullptr, int *count = nullptr);
+    void closeHackRf(hackrf_device *dev);
     bool openAndConfigure(QString &error);
     bool applyConfig(QString &error);
     bool startBurst();

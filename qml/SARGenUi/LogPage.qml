@@ -9,7 +9,7 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 20
+        anchors.margins: Theme.compact ? 8 : 20
         spacing: Theme.gap
 
         RowLayout {

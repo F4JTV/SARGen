@@ -45,18 +45,22 @@ Rectangle {
     color: Theme.surfaceRaised
     border.color: root.mine ? (Radio.onAir ? Theme.onAir : Theme.accent) : Theme.border
     radius: Theme.radius
-    implicitHeight: layout.implicitHeight + 2 * Theme.pad
+    implicitHeight: layout.implicitHeight + 2 * layout.anchors.margins
 
+    // Wide: frequency | gain | actions | lamp.
+    // Compact: frequency + lamp, then gain, then actions (explicit cells).
     GridLayout {
         id: layout
         anchors.fill: parent
-        anchors.margins: Theme.pad
-        columns: 4
-        columnSpacing: 24
+        anchors.margins: Theme.compact ? 10 : Theme.pad
+        columns: Theme.compact ? 2 : 4
+        columnSpacing: Theme.compact ? 10 : 24
         rowSpacing: 8
 
         // Frequency
         ColumnLayout {
+            Layout.row: 0
+            Layout.column: 0
             Layout.alignment: Qt.AlignTop
             spacing: 4
             FieldLabel { text: qsTr("Frequency") }
@@ -67,12 +71,22 @@ Rectangle {
         }
 
         // Gain
-        ColumnLayout {
+        GridLayout {
+            Layout.row: Theme.compact ? 1 : 0
+            Layout.column: Theme.compact ? 0 : 1
+            Layout.columnSpan: Theme.compact ? 2 : 1
+            Layout.fillWidth: Theme.compact
             Layout.alignment: Qt.AlignTop
-            spacing: 4
-            FieldLabel { text: qsTr("TX VGA gain: %1 dB").arg(root.module.vgaGain) }
+            columns: Theme.compact ? 2 : 1
+            columnSpacing: 10
+            rowSpacing: 4
+            FieldLabel {
+                Layout.columnSpan: Theme.compact ? 2 : 1
+                text: qsTr("TX VGA gain: %1 dB").arg(root.module.vgaGain)
+            }
             Slider {
                 Layout.preferredWidth: 200
+                Layout.fillWidth: Theme.compact
                 from: 0
                 to: 47
                 stepSize: 1
@@ -90,6 +104,9 @@ Rectangle {
 
         // Actions
         ColumnLayout {
+            Layout.row: Theme.compact ? 2 : 0
+            Layout.column: Theme.compact ? 0 : 2
+            Layout.columnSpan: Theme.compact ? 2 : 1
             Layout.alignment: Qt.AlignTop
             Layout.fillWidth: true
             spacing: 8
@@ -108,6 +125,8 @@ Rectangle {
         }
 
         OnAirIndicator {
+            Layout.row: 0
+            Layout.column: Theme.compact ? 1 : 3
             Layout.alignment: Qt.AlignTop | Qt.AlignRight
             live: root.mine && Radio.onAir
             armed: root.mine && !Radio.onAir

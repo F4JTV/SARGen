@@ -10,7 +10,7 @@ Item {
     ScrollView {
         id: scroll
         anchors.fill: parent
-        anchors.margins: 20
+        anchors.margins: Theme.compact ? 8 : 20
         contentWidth: availableWidth
 
         ColumnLayout {
@@ -60,8 +60,12 @@ Item {
                     }
                     Label {
                         Layout.fillWidth: true
-                        text: Qt.platform.os === "windows"
+                        text: Qt.platform.os === "android"
+                              ? qsTr("Android: connect the HackRF with a USB OTG adapter and accept the USB permission dialog. Transmitting drains the phone: a powered OTG hub or Y cable is recommended, especially with the RF amplifier. Keep SARGen in the foreground while on air (the screen stays on).")
+                              : Qt.platform.os === "windows"
                               ? qsTr("Windows: hackrf.dll, libusb-1.0.dll and pthreadVC*.dll must sit next to SARGen.exe (the installer does it). If the device is not seen, install the WinUSB driver with Zadig.")
+                              : Ui.appImage
+                              ? qsTr("AppImage: libhackrf is bundled. A normal user can open the HackRF once a udev rule allows it: install the hackrf package, or 52-sargen-hackrf.rules from SARGen. Re-plug the HackRF afterwards.")
                               : qsTr("Linux: install libhackrf0 (sudo apt install libhackrf0 hackrf). The package adds the udev rule; re-plug the HackRF afterwards.")
                         color: Theme.textFaint
                         font.pixelSize: Theme.fontSmall
@@ -111,6 +115,23 @@ Item {
 
             Card {
                 Layout.fillWidth: true
+                title: qsTr("Appearance")
+
+                RowLayout {
+                    spacing: 14
+                    FieldLabel { text: qsTr("Theme") }
+                    ComboBox {
+                        Layout.preferredWidth: 220
+                        model: Ui.systemThemeSupported ? [qsTr("Dark"), qsTr("Light"), qsTr("Follow the system")]
+                                                       : [qsTr("Dark"), qsTr("Light")]
+                        currentIndex: Ui.themeMode
+                        onActivated: index => Ui.themeMode = index
+                    }
+                }
+            }
+
+            Card {
+                Layout.fillWidth: true
                 title: qsTr("Protected frequencies")
                 subtitle: qsTr("transmission is refused within 25 kHz")
 
@@ -118,6 +139,8 @@ Item {
                     model: Radio.protectedBandsText
                     delegate: Label {
                         required property string modelData
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
                         text: "•  " + modelData
                         color: Theme.text
                         font.pixelSize: Theme.fontSmall

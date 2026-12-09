@@ -16,7 +16,7 @@ ColumnLayout {
 
         TextField {
             id: field
-            Layout.preferredWidth: 150
+            Layout.preferredWidth: Theme.compact ? 120 : 150
             enabled: !root.locked
             selectByMouse: true
             horizontalAlignment: Text.AlignRight

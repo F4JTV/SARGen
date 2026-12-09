@@ -16,7 +16,17 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Gui Qml Quick QuickControls2)
 # REQUIRES is only accepted from Qt 6.5 on.
 qt_standard_project_setup()
 
+# The Android build lists its native libraries in QT_ANDROID_EXTRA_LIBS with
+# generator expressions, which needs QTP0002 (Qt 6.6+). Not known by the
+# Qt 6.4 used for desktop builds on Ubuntu 24.04, hence the guard.
+if(QT_KNOWN_POLICY_QTP0002)
+    qt_policy(SET QTP0002 NEW)
+endif()
+
 option(SARGEN_BUILD_TESTS "Build the DSP command-line test tool" OFF)
+# Linux only: build the vendored libhackrf and libusb (third_party/) and
+# install them in <prefix>/lib, next to bin/sargen. Used by the AppImage.
+option(SARGEN_BUNDLE_HACKRF "Build and install the vendored libhackrf and libusb (Linux)" OFF)
 
 # ---- Signal processing core (plain C++, no Qt) ----
 add_library(sargen_dsp STATIC
@@ -53,6 +63,8 @@ qt_add_executable(sargen
     src/app/PocsagModule.h
     src/app/TxModule.cpp
     src/app/TxModule.h
+    src/app/UiSettings.cpp
+    src/app/UiSettings.h
     src/hackrf/HackRfApi.cpp
     src/hackrf/HackRfApi.h
     src/hackrf/HackRfTransmitter.cpp
@@ -95,17 +107,57 @@ target_link_libraries(sargen PRIVATE
     Qt6::QuickControls2
 )
 
+# ---- Android ----
+# Android apps cannot enumerate USB devices: the HackRF is opened through the
+# Android USB Host API (android/src) and handed to a patched libhackrf by file
+# descriptor (third_party/libhackrf). libusb and libhackrf are built here and
+# packaged in the APK; SARGen still loads libhackrf at run time.
+if(ANDROID)
+    add_subdirectory(third_party)
+
+    target_sources(sargen PRIVATE
+        src/hackrf/AndroidUsb.cpp
+        src/hackrf/AndroidUsb.h
+    )
+    add_dependencies(sargen hackrf usb-1.0)
+
+    set_target_properties(sargen PROPERTIES
+        QT_ANDROID_PACKAGE_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/android
+        QT_ANDROID_PACKAGE_NAME org.sargen.app
+        QT_ANDROID_APP_NAME "SARGen"
+        QT_ANDROID_APP_ICON "@drawable/ic_launcher"
+        QT_ANDROID_MIN_SDK_VERSION 28
+        # 34 rather than 35: Android 15 enforces edge-to-edge drawing for
+        # apps targeting 35, which this layout does not handle yet.
+        QT_ANDROID_TARGET_SDK_VERSION 34
+        QT_ANDROID_VERSION_NAME ${PROJECT_VERSION}
+        QT_ANDROID_VERSION_CODE 1
+        # Order matters: libusb must be loaded before libhackrf.
+        QT_ANDROID_EXTRA_LIBS "$<TARGET_FILE:usb-1.0>;$<TARGET_FILE:hackrf>"
+    )
+endif()
+
+# ---- Bundled USB stack (AppImage) ----
+# Same vendored sources as Android, built as libusb-1.0.so.0 (without libudev)
+# and libhackrf.so.0, installed in lib/ where HackRfApi looks first.
+if(SARGEN_BUNDLE_HACKRF AND UNIX AND NOT APPLE AND NOT ANDROID)
+    add_subdirectory(third_party)
+    add_dependencies(sargen hackrf usb-1.0)
+endif()
+
 # libhackrf is loaded at run time (QLibrary), so it is not a link dependency.
 if(UNIX AND NOT APPLE)
     target_link_libraries(sargen PRIVATE ${CMAKE_DL_LIBS})
 endif()
 
-install(TARGETS sargen
-    BUNDLE DESTINATION .
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-)
+if(NOT ANDROID)
+    install(TARGETS sargen
+        BUNDLE DESTINATION .
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    )
+endif()
 
-if(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
     install(FILES packaging/linux/sargen.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
     )
@@ -117,7 +169,7 @@ if(UNIX AND NOT APPLE)
     )
 endif()
 
-if(SARGEN_BUILD_TESTS)
+if(SARGEN_BUILD_TESTS AND NOT ANDROID)
     add_executable(sargen_dsp_tool tests/dsp_tool.cpp)
     target_link_libraries(sargen_dsp_tool PRIVATE sargen_dsp)
 

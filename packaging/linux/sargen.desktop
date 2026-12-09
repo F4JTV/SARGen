@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SARGen
+GenericName=SAR exercise signal generator
+Comment=121.5 MHz beacon, POCSAG and 406 MHz EPIRB generators for HackRF
+Exec=sargen
+Icon=sargen
+Terminal=false
+Categories=HamRadio;Network;Utility;
+Keywords=HackRF;SDR;beacon;POCSAG;EPIRB;Cospas-Sarsat;SAR;
